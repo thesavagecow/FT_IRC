@@ -7,12 +7,18 @@ Client::Client(int fd, std::string address) : fd_(fd), address_(address)
 	userValidated_ = false;
 	isRegistered_ = false;
 	toDisconnect_ = false;
+	note_ = false;
 	lastActivity_ = 0;
 }
 
 int Client::getFD() const 
 {
 	return fd_;
+}
+
+size_t Client::getEntryBufferSize() const
+{
+	return entryBuffer_.size();
 }
 
 std::string const& Client::getNick() const 
@@ -77,6 +83,17 @@ void Client::setRegistered(bool registered)
 	isRegistered_ = registered;
 }
 
+bool Client::hasNote() const
+{
+	return note_;
+}
+
+void Client::setNote(bool note)
+{
+	note_ = note;
+}
+
+
 bool Client::canRegister() const 
 {
 	if(passwordValidated_ == true && nicknameValidated_ == true && userValidated_ == true)
@@ -109,12 +126,12 @@ void Client::enqueue(std::string const& line)
 	exitBuffer_ += line + "\r\n";
 }
 
-std::string Client::getExitBuffer() const 
+std::string const& Client::getExitBuffer() const 
 {
 	return exitBuffer_;
 }
 
-void Client::removeSenTBytes(size_t octets) 
+void Client::removeSentBytes(size_t octets) 
 {
 	exitBuffer_.erase(0, octets);
 }
@@ -128,6 +145,8 @@ bool Client::hasDataToSend() const
 
 void Client::requestDisconnect(std::string reason) 
 {
+	if(toDisconnect_ == true)
+		return;
 	toDisconnect_ = true;
 	exitMessage_ = reason;
 }
@@ -143,5 +162,22 @@ bool Client::isToDisconnect() const
 		return true;
 	return false;
 }
+
+std::set<std::string> const& Client::getChannels() const
+{
+	return channels_;
+}
+
+void Client::joinChannel(std::string const& channelName)
+{
+	channels_.insert(channelName);
+}
+
+void Client::leaveChannel(std::string const& channelName)
+{
+	channels_.erase(channelName);
+}
+
+
 
 Client::~Client() {}

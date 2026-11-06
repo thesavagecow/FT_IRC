@@ -1,10 +1,12 @@
 #pragma once
 #include <string>
 #include <ctime>
+#include <set>
 
 class Client
 {
 	private:
+		std::set<std::string> channels_;
 		int fd_;
 		std::string entryBuffer_;
 		std::string exitBuffer_;
@@ -17,6 +19,7 @@ class Client
 		bool userValidated_;
 		bool isRegistered_;
 		bool toDisconnect_;
+		bool note_;
 		std::string exitMessage_;
 		time_t lastActivity_;
 
@@ -24,6 +27,7 @@ class Client
 		Client(int fd, std::string address);
 		int getFD() const;
 
+		size_t getEntryBufferSize() const;
 		//lire et ecrire le pseudo
 		std::string const& getNick() const;
 		void setNick(std::string const& nickname);
@@ -50,6 +54,9 @@ class Client
 		bool isRegistered() const;
 		void setRegistered(bool registered);
 
+		bool hasNote() const;
+		void setNote(bool note);
+
 		//Verification que mdp, pseudo et user sont valides.
 		bool canRegister() const;
 
@@ -63,10 +70,10 @@ class Client
 		void enqueue(std::string const& line);
 		
 		//Lecture dans exit pour renvoyer le texte a send
-		std::string getExitBuffer() const;
+		std::string const& getExitBuffer() const;
 
 		//Retire du debut d'exit le nombre d'octets partis dans send
-		void removeSenTBytes(size_t octets);
+		void removeSentBytes(size_t octets);
 
 		//Decider si on active POLLOUT
 		bool hasDataToSend() const;
@@ -79,5 +86,10 @@ class Client
 
 		//En fin de tour de boucle pour avoir la valeur de toDisconnect_
 		bool isToDisconnect() const;
+
+		std::set<std::string> const& getChannels() const;
+		void joinChannel(std::string const& channelName);
+		void leaveChannel(std::string const& channelName);
+
 		~Client();
 };
