@@ -55,4 +55,9 @@ std::string ERR_INVITEONLYCHAN(const std::string &nick, const std::string &chann
 std::string ERR_BADCHANNELKEY(const std::string &nick, const std::string &channel);
 std::string ERR_CHANOPRIVSNEEDED(const std::string &nick, const std::string &channel);
 
+
+        // MSG SANS NUMERIC
+std::string userMessage(const std::string &prefix, const std::string &cmd, const std::string &params);
+std::string serverMessage(const std::string &cmd, const std::string &params);
+
 #endif

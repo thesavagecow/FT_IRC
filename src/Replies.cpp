@@ -151,3 +151,19 @@ std::string ERR_BADCHANNELKEY(const std::string &nick, const std::string &channe
 std::string ERR_CHANOPRIVSNEEDED(const std::string &nick, const std::string &channel) {
     return (numeric("482", nick, channel + " :You're not channel operator"));
 }
+
+// MSG SANS NUMERIC
+// pour préfix : envoyer client.getPrefix();
+std::string userMessage(const std::string &prefix, const std::string &cmd, const std::string &params) {
+    std::string msg = ":" + prefix + " " + cmd;
+    if (!params.empty())
+        msg += " " + params;
+    return (msg);
+}
+
+std::string serverMessage(const std::string &cmd, const std::string &params) {
+    std::string msg = ":" + SERVER_NAME + " " + cmd; 
+    if (!params.empty())
+        msg += " " + params;
+    return (msg);
+}
