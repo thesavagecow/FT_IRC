@@ -6,10 +6,32 @@
 #include "Channel.hpp"
 #include "Utils.hpp"
 
+static void partChannel(Server &server, Client &client, Channel *channel, const std::string &reason) {
+        std::string message = channel->getName();
+        if (!reason.empty()) {
+            message += " :" + reason;
+        }
+        channel->broadcast(userMessage(client.getPrefix(), "PART", message), NULL);
+        channel->removeMember(&client);
+        client.leaveChannel(channel->getName());
+        if (channel->isEmpty())
+            server.removeChannel(channel->getName());
+}
+
 void cmdJoin(Server &server, Client &client, Message const &msg) {
     if (msg.params.empty() || msg.params[0].empty())
     {
         client.enqueue(ERR_NEEDMOREPARAMS(client.getNick(), "JOIN"));
+        return ;
+    }
+    if (msg.params[0] == "0") // pour join 0 cad quitter tous les canaux d'un coup
+    {
+        std::set<std::string> channels = client.getChannels();
+        for (std::set<std::string>::const_iterator it = channels.begin(); it != channels.end(); it++) {
+            Channel *channel = server.getChannel(*it);
+            if (channel)
+                partChannel(server, client, channel, "");
+        }
         return ;
     }
     std::vector<std::string> names = split(msg.params[0], ',');
@@ -77,6 +99,9 @@ void cmdPart(Server &server, Client &client, Message const &msg) {
         return ;
     }
     std::vector<std::string> names = split(msg.params[0], ',');
+    std::string reason;
+    if (msg.params.size() >= 2)
+        reason = msg.params[1];
     for (size_t i = 0; i < names.size(); i++) {
         if (names[i].empty())
             continue;
@@ -89,21 +114,9 @@ void cmdPart(Server &server, Client &client, Message const &msg) {
             client.enqueue(ERR_NOTONCHANNEL(client.getNick(), names[i]));
             continue;
         }   
-        std::string message = channel->getName();
-        if (msg.params.size() >= 2 && !msg.params[1].empty()) {
-            message += " :" + msg.params[1];
-        }
-        channel->broadcast(userMessage(client.getPrefix(), "PART", message), NULL);
-        channel->removeMember(&client);
-        client.leaveChannel(channel->getName());
-        if (channel->isEmpty())
-            server.removeChannel(channel->getName());
+        partChannel(server, client, channel, reason);
     }
 }
-
-
-
-
 
 void cmdPrivmsg(Server &server, Client &client, Message const &msg) {
     client.enqueue(ERR_UNKNOWNCOMMAND(client.getNick(), msg.command));
