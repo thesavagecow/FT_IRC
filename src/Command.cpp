@@ -2,10 +2,71 @@
 #include "Client.hpp"
 #include "Replies.hpp"
 #include <map> // création d'un map pour lier le nom de la command exemple "JOIN" à la fonction correspondante par exemple "cmdJoin"
+#include "Server.hpp"
+#include "Channel.hpp"
+#include "Utils.hpp"
 
 void cmdJoin(Server &server, Client &client, Message const &msg) {
-    client.enqueue(ERR_UNKNOWNCOMMAND(client.getNick(), msg.command));
-    (void)server;
+    if (msg.params.empty() || msg.params[0].empty())
+    {
+        client.enqueue(ERR_NEEDMOREPARAMS(client.getNick(), "JOIN"));
+        return ;
+    }
+    std::vector<std::string> names = split(msg.params[0], ',');
+    std::vector<std::string> keys;
+    if (msg.params.size() >= 2)
+        keys = split(msg.params[1], ',');
+    for (size_t i = 0; i < names.size(); i++)
+    {
+        if (names[i].empty())
+            continue;
+        std::string key;
+        if (i < keys.size())
+            key = keys[i];
+        if (!isValidChannelName(names[i]))
+        {
+            client.enqueue(ERR_NOSUCHCHANNEL(client.getNick(), names[i]));
+            continue;
+        }
+        Channel *channel = server.getChannel(names[i]);
+        bool isNew = true;
+        if (channel && channel->isMember(&client))
+            continue;
+        if (channel) // vérification des modes du channel
+        {
+            isNew = false;
+            if (channel->hasKey() && channel->getKey() != key)
+            {
+                client.enqueue(ERR_BADCHANNELKEY(client.getNick(), names[i]));
+                continue;
+            }
+            if (channel->isInviteOnly() && !channel->isInvited(client.getNick()))
+            {
+                client.enqueue(ERR_INVITEONLYCHAN(client.getNick(), names[i]));
+                continue;
+            }
+            if (channel->hasLimit() && channel->getMemberCount() >= static_cast<size_t>(channel->getLimit())) {
+                client.enqueue(ERR_CHANNELISFULL(client.getNick(), names[i]));
+                continue;
+            }
+        }
+        if (isNew) {
+            channel = server.createChannel(names[i]);
+            channel->addMember(&client);
+            channel->addOperator(&client);
+        }
+        else
+            channel->addMember(&client);
+        client.joinChannel(channel->getName());
+        channel->removeInvite(client.getNick());
+        channel->broadcast(userMessage(client.getPrefix(), "JOIN", channel->getName()), NULL);
+        if (channel->hasTopic())
+            client.enqueue(RPL_TOPIC(client.getNick(), channel->getName(), channel->getTopic()));
+        else
+            client.enqueue(RPL_NOTOPIC(client.getNick(), channel->getName()));
+        client.enqueue(RPL_NAMREPLY(client.getNick(), channel->getName(), channel->getNamesList()));
+        client.enqueue(RPL_ENDOFNAMES(client.getNick(), channel->getName()));
+    }
 }
 
 void cmdPart(Server &server, Client &client, Message const &msg) {

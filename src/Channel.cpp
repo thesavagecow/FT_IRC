@@ -60,6 +60,10 @@ size_t Channel::getMemberCount() const {
     return members_.size();
 }
 
+const std::set<Client *>   &Channel::getMembers() const {
+    return members_;
+}
+
 // donne le statut d'opérateur à un client DEJA membre du canal
 void Channel::addOperator(Client *client) {
     if (isMember(client))
@@ -90,9 +94,6 @@ void Channel::setTopic(const std::string &topic) {
 bool Channel::hasTopic() const {
     return !topic_.empty();
 }
-
-
-
 
 // mettre le canal en mode +i (paramatré le canal pour que les membres ne soient qu'invités)
 void Channel::setInviteOnly(bool on) {
@@ -155,7 +156,6 @@ void Channel::removeInvite(const std::string &nick) {
     invited_.erase(ircToLower(nick));
 }
 
-
 // Construction de la chaîne pour les modes actifs (+itkl) pour le num 324
 std::string Channel::getModeString() const {
     std::string mode = "+";
@@ -184,7 +184,6 @@ std::string Channel::getModeParams() const {
     }
     return modeparams;
 }
-
 
 // renvoie la liste des noms des membres en précisant les opérateurs avec @ devant le nom
 std::string Channel::getNamesList() const {

@@ -37,7 +37,8 @@ class Channel {
         void                removeMember(Client *client);
         bool                isMember(Client *client) const;
         bool                isEmpty() const;
-        size_t              getMemberCount() const;
+        size_t                      getMemberCount() const;
+        const std::set<Client *>    &getMembers() const;
 
         void                addOperator(Client *client);
         void                removeOperator(Client *client);

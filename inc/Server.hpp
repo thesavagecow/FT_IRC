@@ -5,6 +5,7 @@
 #include <csignal>
 #include <iostream>
 #include "Client.hpp"
+#include "Channel.hpp"
 
 extern volatile std::sig_atomic_t g_signal_status;
 
@@ -13,6 +14,7 @@ class Server
 	private:
 		std::vector<pollfd> pollFds_;
 		std::map<int, Client*> clients_;
+		std::map<std::string, Channel*> channels_;
 		int openFD_;
 		int port_;
 		std::string password_;
@@ -28,9 +30,15 @@ class Server
 		void handleRead(int fd);
 		void processInbuf(Client* client);
 		void handleWrite(int fd);
+		void disconnectClient(int fd);
+		void broadcastQuit(Client* client);
+		void removeFromAllChannels(Client* client);
 	public:
 		Server(int port, std::string password) : openFD_(-1), port_(port), password_(password) {}
 		void connectSocket();
 		void pollLoop();
+		Channel* getChannel(const std::string& name);
+		Channel* createChannel(const std::string& name);
+		void removeChannel(const std::string& name);
 		~Server();
 };

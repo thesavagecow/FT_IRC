@@ -9,6 +9,7 @@
 #include <iostream>
 #include "Server.hpp"
 #include "Client.hpp"
+#include "Utils.hpp"
 
 #define TIME -1
 
@@ -136,7 +137,7 @@ void Server::cleanDisconnected()
 				clients_[pollFds_[i].fd]->setNote(true);
 		}
 	for(size_t j = 0; j < localList.size(); j++)
-		removeClient(localList[j]);
+		disconnectClient(localList[j]);
 }
 
 //Avant d'endormir le standard, on regle chaque voyant. On voit si on peut lui parler si on a un truc a lui dire
@@ -244,6 +245,73 @@ void Server::handleWrite(int fd)
 	clients_[fd]->removeSentBytes(nbytes);
 }
 
+void Server::disconnectClient(int fd)
+{
+	broadcastQuit(clients_[fd]);
+	removeFromAllChannels(clients_[fd]);
+	removeClient(fd);
+}
+
+void Server::broadcastQuit(Client* client)
+{
+	std::string message = ':' + client->getPrefix() + " QUIT :" + client->getExitMessage();
+	std::set<Client*> recipients;
+	for(std::set<std::string>::const_iterator t = client->getChannels().begin(); t != client->getChannels().end(); ++t)
+	{
+		Channel* addr = getChannel(*t);
+		if(addr)
+		{
+			recipients.insert(addr->getMembers().begin(), addr->getMembers().end());
+		}
+	}
+	recipients.erase(client);
+	for(std::set<Client*>::iterator it = recipients.begin(); it != recipients.end(); ++it)
+		(*it)->enqueue(message);
+}
+
+void Server::removeFromAllChannels(Client* client)
+{
+	for(std::set<std::string>::const_iterator t = client->getChannels().begin(); t != client->getChannels().end(); ++t)
+	{
+		Channel* addr = getChannel(*t);
+		if(addr)
+		{
+			addr->removeMember(client);
+			if(addr->isEmpty())
+				removeChannel(*t);
+		}
+	}
+}
+
+
+Channel* Server::getChannel(const std::string& name)
+{
+	std::map<std::string, Channel*>::iterator t = channels_.find(ircToLower(name)) ;
+	if(t != channels_.end())
+		return t->second;
+	return NULL;
+}
+
+Channel* Server::createChannel(const std::string& name)
+{
+	Channel* addr = getChannel(name);
+	if(addr)
+		return addr;
+	Channel* newChannel = new Channel(name);
+	channels_[ircToLower(name)] = newChannel;
+	return newChannel;
+}
+
+void Server::removeChannel(const std::string& name)
+{
+	std::map<std::string, Channel*>::iterator t = channels_.find(ircToLower(name)) ;
+	if(t != channels_.end())
+	{
+		delete(t->second);
+		channels_.erase(t);
+	}
+}
+
 Server::~Server() 
 {
 	for(std::map<int, Client*>::iterator t = clients_.begin(); t != clients_.end(); ++t)
@@ -251,7 +319,10 @@ Server::~Server()
 		close(t->first);
 		delete(t->second);
 	}
+	for(std::map<std::string, Channel*>::iterator i = channels_.begin(); i != channels_.end(); ++i)
+		delete(i->second);
 	clients_.clear();
+	channels_.clear();
 	pollFds_.clear();
 	if(openFD_ != -1)
 		closeListenFd();
