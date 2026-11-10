@@ -69,10 +69,41 @@ void cmdJoin(Server &server, Client &client, Message const &msg) {
     }
 }
 
+// Le client quitte un ou +sieurs canaux 
 void cmdPart(Server &server, Client &client, Message const &msg) {
-    client.enqueue(ERR_UNKNOWNCOMMAND(client.getNick(), msg.command));
-    (void)server;
+    if (msg.params.empty() || msg.params[0].empty())
+    {
+        client.enqueue(ERR_NEEDMOREPARAMS(client.getNick(), "PART"));
+        return ;
+    }
+    std::vector<std::string> names = split(msg.params[0], ',');
+    for (size_t i = 0; i < names.size(); i++) {
+        if (names[i].empty())
+            continue;
+        Channel *channel = server.getChannel(names[i]);
+        if (!channel) {
+            client.enqueue(ERR_NOSUCHCHANNEL(client.getNick(), names[i]));
+            continue;
+        }
+        if (!channel->isMember(&client)) {
+            client.enqueue(ERR_NOTONCHANNEL(client.getNick(), names[i]));
+            continue;
+        }   
+        std::string message = channel->getName();
+        if (msg.params.size() >= 2 && !msg.params[1].empty()) {
+            message += " :" + msg.params[1];
+        }
+        channel->broadcast(userMessage(client.getPrefix(), "PART", message), NULL);
+        channel->removeMember(&client);
+        client.leaveChannel(channel->getName());
+        if (channel->isEmpty())
+            server.removeChannel(channel->getName());
+    }
 }
+
+
+
+
 
 void cmdPrivmsg(Server &server, Client &client, Message const &msg) {
     client.enqueue(ERR_UNKNOWNCOMMAND(client.getNick(), msg.command));
