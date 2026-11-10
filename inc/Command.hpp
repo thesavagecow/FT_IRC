@@ -3,15 +3,10 @@
 
 # include <string>
 # include <vector>
+# include "Parser.hpp"
 
 class Server;
 class Client;
-
-struct Message {
-    std::string                 prefix;
-    std::string                 command;
-    std::vector<std::string>    params;
-};
 
 typedef void (*CommandHandler)(Server &server, Client &client, Message const &msg); // la forme de toutes les commandes
 
