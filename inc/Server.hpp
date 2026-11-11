@@ -39,6 +39,7 @@ class Server
 		void connectSocket();
 		void pollLoop();
 		std::string const& getPassword() const;
+		const std::map<std::string, Channel *> &getChannels() const;
 		Channel* getChannel(const std::string& name);
 		Client* getClientByNick(const std::string& name);
 		Channel* createChannel(const std::string& name);

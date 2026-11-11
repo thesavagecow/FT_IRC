@@ -99,6 +99,18 @@ std::string RPL_ENDOFNAMES(const std::string &nick, const std::string &channel) 
     return (numeric("366", nick, channel + " :End of /NAMES list"));
 }
 
+std::string RPL_LISTSTART(const std::string &nick) {
+    return (numeric("321", nick, "Channel :Users Name"));
+}
+
+std::string RPL_LIST(const std::string &nick, const std::string &channel, const std::string &visible, const std::string &topic) {
+    return (numeric("322", nick, channel + " " + visible + " :" + topic));
+}
+
+std::string RPL_LISTEND(const std::string &nick) {
+    return (numeric("323", nick, ":End of /LIST"));
+}
+
 // CANAUX & MESSAGES & ERREURS
 std::string ERR_NOSUCHNICK(const std::string &nick, const std::string &target) {
     return (numeric("401", nick, target + " :No such nick/channel"));

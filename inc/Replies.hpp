@@ -39,6 +39,9 @@ std::string RPL_TOPIC(const std::string &nick, const std::string &channel, const
 std::string RPL_INVITING(const std::string &nick, const std::string &target, const std::string &channel);
 std::string RPL_NAMREPLY(const std::string &nick, const std::string &channel, const std::string &names);
 std::string RPL_ENDOFNAMES(const std::string &nick, const std::string &channel);
+std::string RPL_LISTSTART(const std::string &nick);
+std::string RPL_LIST(const std::string &nick, const std::string &channel, const std::string &visible, const std::string &topic);
+std::string RPL_LISTEND(const std::string &nick);
 
         // CANAUX & MESSAGES & ERREURS
 std::string ERR_NOSUCHNICK(const std::string &nick, const std::string &target);

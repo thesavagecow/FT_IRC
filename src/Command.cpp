@@ -14,6 +14,11 @@ static std::string truncateMsg(std::string msg) {
     return msg;
 }
 
+static void sendNames(Client &client, Channel *channel) {
+    client.enqueue(RPL_NAMREPLY(client.getNick(), channel->getName(), channel->getNamesList()));
+    client.enqueue(RPL_ENDOFNAMES(client.getNick(), channel->getName()));
+}
+
 static void partChannel(Server &server, Client &client, Channel *channel, const std::string &reason) {
         std::string message = channel->getName();
         if (!reason.empty()) {
@@ -94,8 +99,7 @@ void cmdJoin(Server &server, Client &client, Message const &msg) {
             client.enqueue(RPL_TOPIC(client.getNick(), channel->getName(), channel->getTopic()));
         else
             client.enqueue(RPL_NOTOPIC(client.getNick(), channel->getName()));
-        client.enqueue(RPL_NAMREPLY(client.getNick(), channel->getName(), channel->getNamesList()));
-        client.enqueue(RPL_ENDOFNAMES(client.getNick(), channel->getName()));
+        sendNames(client, channel);
     }
 }
 
@@ -180,8 +184,21 @@ void cmdNotice(Server &server, Client &client, Message const &msg) {
 }
 
 void cmdNames(Server &server, Client &client, Message const &msg) {
-    client.enqueue(ERR_UNKNOWNCOMMAND(client.getNick(), msg.command));
-    (void)server;
+    if (msg.params.empty() || msg.params[0].empty()) {   
+        client.enqueue(RPL_ENDOFNAMES(client.getNick(), "*"));
+        return ;
+    }
+    std::vector<std::string> names = split(msg.params[0], ',');
+    for (size_t i = 0; i < names.size(); i++) {
+        if (names[i].empty())
+            continue;
+        Channel *channel = server.getChannel(names[i]);
+        if (!channel) {
+            client.enqueue(RPL_ENDOFNAMES(client.getNick(), names[i]));
+            continue;
+        }
+        sendNames(client, channel);
+    }
 }
 
 void cmdList(Server &server, Client &client, Message const &msg) {

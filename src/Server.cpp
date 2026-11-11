@@ -291,6 +291,11 @@ Channel* Server::getChannel(const std::string& name)
 	return NULL;
 }
 
+const std::map<std::string, Channel *> &Server::getChannels() const {
+	return channels_;
+
+}
+
 Client* Server::getClientByNick(const std::string& name)
 {
 	for(std::map<int, Client*>::iterator t = clients_.begin(); t != clients_.end(); ++t)
