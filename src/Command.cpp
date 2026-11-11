@@ -6,6 +6,14 @@
 #include "Channel.hpp"
 #include "Utils.hpp"
 
+static const size_t MAX_SIZE_LINE = 510; // une constante pour la longueur d'un message 510 char + \r\n
+
+static std::string truncateMsg(std::string msg) {
+    if (msg.size() > MAX_SIZE_LINE)
+        msg.resize(MAX_SIZE_LINE);
+    return msg;
+}
+
 static void partChannel(Server &server, Client &client, Channel *channel, const std::string &reason) {
         std::string message = channel->getName();
         if (!reason.empty()) {
@@ -148,7 +156,17 @@ static void sendMessage(Server &server, Client &client, const Message &msg, bool
                     client.enqueue(ERR_CANNOTSENDTOCHAN(client.getNick(), channel->getName()));
                 continue;
             }
-            channel->broadcast(userMessage(client.getPrefix(), msg.command, channel->getName() + " :" + message), &client);
+            channel->broadcast(truncateMsg(userMessage(client.getPrefix(), msg.command, channel->getName() + " :" + message)), &client); // le message envoyé au canal est truncate s'il dépasse 510 char
+        }
+        else {
+            Client *target = server.getClientByNick(targets[i]);
+            if (!target || !target->isRegistered())
+            {
+                if (!isNotice)
+                    client.enqueue(ERR_NOSUCHNICK(client.getNick(), targets[i]));
+                continue;
+            }
+            target->enqueue(truncateMsg(userMessage(client.getPrefix(), msg.command, target->getNick() + " :" + message))); // le message renvoyer à la target est truncate si il dépasse 510
         }
     }
 }
