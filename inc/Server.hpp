@@ -33,11 +33,14 @@ class Server
 		void disconnectClient(int fd);
 		void broadcastQuit(Client* client);
 		void removeFromAllChannels(Client* client);
-	public:
+		
+		public:
 		Server(int port, std::string password) : openFD_(-1), port_(port), password_(password) {}
 		void connectSocket();
 		void pollLoop();
+		std::string const& getPassword() const;
 		Channel* getChannel(const std::string& name);
+		Client* getClientByNick(const std::string& name);
 		Channel* createChannel(const std::string& name);
 		void removeChannel(const std::string& name);
 		~Server();

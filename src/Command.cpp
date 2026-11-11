@@ -118,14 +118,47 @@ void cmdPart(Server &server, Client &client, Message const &msg) {
     }
 }
 
+static void sendMessage(Server &server, Client &client, const Message &msg, bool isNotice) {
+    if (msg.params.empty() || msg.params[0].empty())
+    {
+        if (!isNotice)
+            client.enqueue(ERR_NORECIPIENT(client.getNick(), msg.command));
+        return ;
+    }
+    if (msg.params.size() < 2 || msg.params[1].empty())
+    {
+        if (!isNotice)
+            client.enqueue(ERR_NOTEXTTOSEND(client.getNick()));
+        return ;
+    }
+    std::vector<std::string> targets = split(msg.params[0], ',');
+    std::string message = msg.params[1];
+    for (size_t i = 0; i < targets.size(); i++) {
+        if (targets[i].empty())
+            continue;
+        if (targets[i][0] == '#' || targets[i][0] == '&') {
+            Channel *channel = server.getChannel(targets[i]);
+            if (!channel) {
+                if (!isNotice)
+                    client.enqueue(ERR_NOSUCHCHANNEL(client.getNick(), targets[i]));
+                continue;
+            }
+            if (!channel->isMember(&client)) {
+                if (!isNotice)
+                    client.enqueue(ERR_CANNOTSENDTOCHAN(client.getNick(), channel->getName()));
+                continue;
+            }
+            channel->broadcast(userMessage(client.getPrefix(), msg.command, channel->getName() + " :" + message), &client);
+        }
+    }
+}
+
 void cmdPrivmsg(Server &server, Client &client, Message const &msg) {
-    client.enqueue(ERR_UNKNOWNCOMMAND(client.getNick(), msg.command));
-    (void)server;
+    sendMessage(server, client, msg, false);
 }
 
 void cmdNotice(Server &server, Client &client, Message const &msg) {
-    client.enqueue(ERR_UNKNOWNCOMMAND(client.getNick(), msg.command));
-    (void)server;
+    sendMessage(server, client, msg, true);
 }
 
 void cmdNames(Server &server, Client &client, Message const &msg) {

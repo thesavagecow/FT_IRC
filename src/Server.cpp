@@ -283,12 +283,22 @@ void Server::removeFromAllChannels(Client* client)
 	}
 }
 
-
 Channel* Server::getChannel(const std::string& name)
 {
 	std::map<std::string, Channel*>::iterator t = channels_.find(ircToLower(name)) ;
 	if(t != channels_.end())
 		return t->second;
+	return NULL;
+}
+
+Client* Server::getClientByNick(const std::string& name)
+{
+	for(std::map<int, Client*>::iterator t = clients_.begin(); t != clients_.end(); ++t)
+	{
+		std::string formNick = t->second->getNick();
+		if(ircToLower(formNick) == ircToLower(name))
+			return t->second;
+	}
 	return NULL;
 }
 
@@ -310,6 +320,11 @@ void Server::removeChannel(const std::string& name)
 		delete(t->second);
 		channels_.erase(t);
 	}
+}
+
+std::string const& Server::getPassword() const
+{
+	return password_;
 }
 
 Server::~Server() 
