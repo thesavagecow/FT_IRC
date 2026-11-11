@@ -202,8 +202,25 @@ void cmdNames(Server &server, Client &client, Message const &msg) {
 }
 
 void cmdList(Server &server, Client &client, Message const &msg) {
-    client.enqueue(ERR_UNKNOWNCOMMAND(client.getNick(), msg.command));
-    (void)server; 
+    client.enqueue(RPL_LISTSTART(client.getNick()));
+    if (msg.params.empty() || msg.params[0].empty()) {   
+       const std::map<std::string, Channel *> &channels = server.getChannels();
+       for (std::map<std::string, Channel *>::const_iterator it = channels.begin(); it != channels.end(); it++) {
+        client.enqueue(RPL_LIST(client.getNick(), it->second->getName(), toString(it->second->getMemberCount()), it->second->getTopic()));
+       }
+    }
+    else {
+        std::vector<std::string> names = split(msg.params[0], ',');
+        for (size_t i = 0; i < names.size(); i++) {
+            if (names[i].empty())
+                continue;
+            Channel *channel = server.getChannel(names[i]);
+            if (!channel)
+                continue;
+            client.enqueue(RPL_LIST(client.getNick(), channel->getName(), toString(channel->getMemberCount()), channel->getTopic()));
+        }
+    }
+    client.enqueue(RPL_LISTEND(client.getNick()));
 }
 
 void cmdTopic(Server &server, Client &client, Message const &msg) {
