@@ -10,9 +10,19 @@
 #include "Server.hpp"
 #include "Client.hpp"
 #include "Utils.hpp"
+#include <ctime>
 
 #define TIME -1
 
+
+Server::Server(int port, std::string password) : openFD_(-1), port_(port), password_(password) 
+{
+	std::time_t now = std::time(NULL);
+	serverTime_ = std::ctime(&now);
+	std::string::size_type pos = serverTime_.find('\n');
+	if(pos != std::string::npos)
+		serverTime_.erase(pos, 1);
+}
 
 //Raccroche le telephone principal 
 //et efface son numero(-1) pour qu'on ne puisse jamais raccrocher deux fois la meme ligne
@@ -291,9 +301,9 @@ Channel* Server::getChannel(const std::string& name)
 	return NULL;
 }
 
-const std::map<std::string, Channel *> &Server::getChannels() const {
+const std::map<std::string, Channel *> &Server::getChannels() const
+{
 	return channels_;
-
 }
 
 Client* Server::getClientByNick(const std::string& name)
@@ -330,6 +340,11 @@ void Server::removeChannel(const std::string& name)
 std::string const& Server::getPassword() const
 {
 	return password_;
+}
+
+std::string const& Server::getTime() const
+{
+	return serverTime_;
 }
 
 Server::~Server() 

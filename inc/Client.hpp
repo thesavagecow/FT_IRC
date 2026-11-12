@@ -27,11 +27,12 @@ class Client
 		Client(int fd, std::string address);
 		int getFD() const;
 
+		void setLastActivity(time_t lastActivity);
 		size_t getEntryBufferSize() const;
 		//lire et ecrire le pseudo
 		std::string const& getNick() const;
 		void setNick(std::string const& nickname);
-
+		
 		//lire et ecrire le nom d'utilisateur
 		std::string const& getUser() const;
 		void setUser(std::string const& username);

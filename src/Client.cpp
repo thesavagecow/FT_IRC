@@ -21,6 +21,11 @@ size_t Client::getEntryBufferSize() const
 	return entryBuffer_.size();
 }
 
+void Client::setLastActivity(time_t lastActivity)
+{
+	lastActivity_ = lastActivity;
+}
+
 std::string const& Client::getNick() const 
 {
 	return nickname_;
@@ -177,7 +182,5 @@ void Client::leaveChannel(std::string const& channelName)
 {
 	channels_.erase(channelName);
 }
-
-
 
 Client::~Client() {}

@@ -17,6 +17,7 @@ class Server
 		std::map<std::string, Channel*> channels_;
 		int openFD_;
 		int port_;
+		std::string serverTime_;
 		std::string password_;
 		Server(Server const& other);
 		Server& operator=(Server const& other);
@@ -35,12 +36,13 @@ class Server
 		void removeFromAllChannels(Client* client);
 		
 		public:
-		Server(int port, std::string password) : openFD_(-1), port_(port), password_(password) {}
+		Server(int port, std::string password);
 		void connectSocket();
 		void pollLoop();
 		std::string const& getPassword() const;
-		const std::map<std::string, Channel *> &getChannels() const;
+		std::string const& getTime() const;
 		Channel* getChannel(const std::string& name);
+		const std::map<std::string, Channel *> &getChannels() const;
 		Client* getClientByNick(const std::string& name);
 		Channel* createChannel(const std::string& name);
 		void removeChannel(const std::string& name);
