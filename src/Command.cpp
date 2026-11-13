@@ -255,8 +255,44 @@ void cmdTopic(Server &server, Client &client, Message const &msg) {
 }
 
 void cmdKick(Server &server, Client &client, Message const &msg) {
-    client.enqueue(ERR_UNKNOWNCOMMAND(client.getNick(), msg.command));
-    (void)server;
+    if (msg.params.size() < 2 || msg.params[0].empty() || msg.params[1].empty()) {   
+        client.enqueue(ERR_NEEDMOREPARAMS(client.getNick(), "KICK"));
+        return ;
+    }
+    Channel *channel = server.getChannel(msg.params[0]);
+    if (!channel) {
+        client.enqueue(ERR_NOSUCHCHANNEL(client.getNick(), msg.params[0]));
+        return;
+    }
+    if (!channel->isMember(&client)) {
+        client.enqueue(ERR_NOTONCHANNEL(client.getNick(), channel->getName()));
+        return ;
+    }
+    if (!channel->isOperator(&client)) {
+        client.enqueue(ERR_CHANOPRIVSNEEDED(client.getNick(), channel->getName()));
+        return ;
+    }
+    std::vector<std::string> targets = split(msg.params[1], ',');
+    std::string reason = client.getNick();
+    if (msg.params.size() >= 3 && !msg.params[2].empty())
+        reason = msg.params[2];
+    for (size_t i = 0; i < targets.size(); i++) {
+        if (targets[i].empty())
+            continue;
+        Client *target = server.getClientByNick(targets[i]);
+        if (!target || !channel->isMember(target)) {
+            client.enqueue(ERR_USERNOTINCHANNEL(client.getNick(), targets[i], channel->getName()));
+            continue;
+        }
+        std::string message = channel->getName() + " " + target->getNick() + " :" + reason;
+        channel->broadcast(userMessage(client.getPrefix(), "KICK", message), NULL);
+        channel->removeMember(target);
+        target->leaveChannel(channel->getName());
+         if (channel->isEmpty()) {
+            server.removeChannel(channel->getName());
+            return;
+         }
+    }
 }
 
 void cmdInvite(Server &server, Client &client, Message const &msg) {
