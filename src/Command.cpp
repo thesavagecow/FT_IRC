@@ -19,6 +19,13 @@ static void sendNames(Client &client, Channel *channel) {
     client.enqueue(RPL_ENDOFNAMES(client.getNick(), channel->getName()));
 }
 
+static void sendTopic(Client &client, Channel *channel)  {
+    if (channel->hasTopic())
+        client.enqueue(RPL_TOPIC(client.getNick(), channel->getName(), channel->getTopic()));
+    else
+        client.enqueue(RPL_NOTOPIC(client.getNick(), channel->getName()));
+}
+
 static void partChannel(Server &server, Client &client, Channel *channel, const std::string &reason) {
         std::string message = channel->getName();
         if (!reason.empty()) {
@@ -95,10 +102,7 @@ void cmdJoin(Server &server, Client &client, Message const &msg) {
         client.joinChannel(channel->getName());
         channel->removeInvite(client.getNick());
         channel->broadcast(userMessage(client.getPrefix(), "JOIN", channel->getName()), NULL);
-        if (channel->hasTopic())
-            client.enqueue(RPL_TOPIC(client.getNick(), channel->getName(), channel->getTopic()));
-        else
-            client.enqueue(RPL_NOTOPIC(client.getNick(), channel->getName()));
+        sendTopic(client, channel);
         sendNames(client, channel);
     }
 }
@@ -224,8 +228,30 @@ void cmdList(Server &server, Client &client, Message const &msg) {
 }
 
 void cmdTopic(Server &server, Client &client, Message const &msg) {
-    client.enqueue(ERR_UNKNOWNCOMMAND(client.getNick(), msg.command));
-    (void)server;
+    if (msg.params.empty() || msg.params[0].empty()) {   
+        client.enqueue(ERR_NEEDMOREPARAMS(client.getNick(), "TOPIC"));
+        return ;
+    }
+    Channel *channel = server.getChannel(msg.params[0]);
+    if (!channel) {
+        client.enqueue(ERR_NOSUCHCHANNEL(client.getNick(), msg.params[0]));
+        return;
+    }
+    if (!channel->isMember(&client)) {
+        client.enqueue(ERR_NOTONCHANNEL(client.getNick(), channel->getName()));
+        return ;
+    }
+    if (msg.params.size() == 1) {
+        sendTopic(client, channel);
+        return;
+    }
+    if (channel->isTopicLocked() && !channel->isOperator(&client)) {
+        client.enqueue(ERR_CHANOPRIVSNEEDED(client.getNick(), channel->getName()));
+        return;
+    }
+    channel->setTopic(msg.params[1]);
+    std::string message = channel->getName() + " :" + msg.params[1];
+    channel->broadcast(userMessage(client.getPrefix(), "TOPIC", message), NULL);
 }
 
 void cmdKick(Server &server, Client &client, Message const &msg) {
