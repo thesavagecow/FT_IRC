@@ -296,8 +296,35 @@ void cmdKick(Server &server, Client &client, Message const &msg) {
 }
 
 void cmdInvite(Server &server, Client &client, Message const &msg) {
-    client.enqueue(ERR_UNKNOWNCOMMAND(client.getNick(), msg.command));
-    (void)server;
+    if (msg.params.size() < 2 || msg.params[0].empty() || msg.params[1].empty()) {   
+        client.enqueue(ERR_NEEDMOREPARAMS(client.getNick(), "INVITE"));
+        return ;
+    }
+    Channel *channel = server.getChannel(msg.params[1]);
+    Client *target = server.getClientByNick(msg.params[0]);
+    if (!target || !target->isRegistered()) {
+        client.enqueue(ERR_NOSUCHNICK(client.getNick(), msg.params[0]));
+        return ;
+    }
+    if (!channel) {
+        client.enqueue(ERR_NOSUCHCHANNEL(client.getNick(), msg.params[1]));
+        return;
+    }
+    if (!channel->isMember(&client)) {
+        client.enqueue(ERR_NOTONCHANNEL(client.getNick(), channel->getName()));
+        return ;
+    }
+    if (channel->isInviteOnly() && !channel->isOperator(&client)) {
+        client.enqueue(ERR_CHANOPRIVSNEEDED(client.getNick(), channel->getName()));
+        return;
+    }
+    if (channel->isMember(target)) {
+        client.enqueue(ERR_USERONCHANNEL(client.getNick(), target->getNick(), channel->getName()));
+        return;
+    }
+    channel->invite(target->getNick());
+    client.enqueue(RPL_INVITING(client.getNick(), target->getNick(), channel->getName()));
+    target->enqueue(userMessage(client.getPrefix(), "INVITE", target->getNick() + " " + channel->getName()));
 }
 
 void cmdMode(Server &server, Client &client, Message const &msg) {
