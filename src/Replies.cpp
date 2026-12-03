@@ -67,6 +67,14 @@ std::string ERR_UNKNOWNCOMMAND(const std::string &nick, const std::string &cmd) 
     return (numeric("421", nick, cmd + " :Unknown command"));
 }
 
+std::string RPL_UMODEIS(const std::string &nick, const std::string &modes) {
+    return (numeric("221", nick, modes));
+}
+
+std::string ERR_USERSDONTMATCH(const std::string &nick) {
+    return (numeric("502", nick, ":Cant change mode for other users"));
+}
+
 // CANAUX INFORMATIONS
 std::string RPL_CHANNELMODEIS(const std::string &nick, const std::string &channel, const std::string &modes, const std::string &params) {
     std::string rest = channel + " " + modes;

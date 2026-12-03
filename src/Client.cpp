@@ -1,29 +1,22 @@
 #include "Client.hpp"
 
-Client::Client(int fd, std::string address) : fd_(fd), address_(address) 
+Client::Client(int fd, std::string const& address) : fd_(fd), address_(address) 
 {
 	passwordValidated_ = false;
 	nicknameValidated_ = false;
 	userValidated_ = false;
 	isRegistered_ = false;
 	toDisconnect_ = false;
-	note_ = false;
-	lastActivity_ = 0;
+	lastChance_ = false;
+	pingPending_ = false;
+	lastActivity_ = time(NULL);
 }
+
+Client::~Client() {}
 
 int Client::getFD() const 
 {
 	return fd_;
-}
-
-size_t Client::getEntryBufferSize() const
-{
-	return entryBuffer_.size();
-}
-
-void Client::setLastActivity(time_t lastActivity)
-{
-	lastActivity_ = lastActivity;
 }
 
 std::string const& Client::getNick() const 
@@ -65,7 +58,7 @@ std::string const& Client::getAddress() const
 
 std::string Client::getPrefix() const 
 {
-	return (nickname_+'!'+userName_+'@'+address_);
+	return nickname_+'!'+userName_+'@'+address_;
 }
 
 bool Client::hasPass() const 
@@ -88,22 +81,9 @@ void Client::setRegistered(bool registered)
 	isRegistered_ = registered;
 }
 
-bool Client::hasNote() const
-{
-	return note_;
-}
-
-void Client::setNote(bool note)
-{
-	note_ = note;
-}
-
-
 bool Client::canRegister() const 
 {
-	if(passwordValidated_ == true && nicknameValidated_ == true && userValidated_ == true)
-		return true;
-	return false;
+	return passwordValidated_ && nicknameValidated_ && userValidated_;
 }
 
 void Client::addToEntryBuffer(char const* str, size_t octets) 
@@ -113,21 +93,27 @@ void Client::addToEntryBuffer(char const* str, size_t octets)
 
 bool Client::extractLine(std::string& lineEntryBuffer) 
 {
+	// un ligne est complete qu'avec son /n, si absent on attend
 	std::string::size_type pos = entryBuffer_.find('\n');
 	if(pos == std::string::npos)
 		return false;
-	else
-	{
-		lineEntryBuffer = entryBuffer_.substr(0, pos);
-		if(!lineEntryBuffer.empty() && lineEntryBuffer[pos - 1] == '\r') 
-			lineEntryBuffer.erase(pos - 1, 1);		
-		entryBuffer_.erase(0, pos + 1);
-	}
+	lineEntryBuffer = entryBuffer_.substr(0, pos);
+	// IRC termine les lignes par \r\n mais nc envoie que \n :
+	// on accepte les deux et on retire le \r s'il est la
+	if(!lineEntryBuffer.empty() && lineEntryBuffer[pos - 1] == '\r') 
+		lineEntryBuffer.erase(pos - 1, 1);		
+	entryBuffer_.erase(0, pos + 1); // on retire la ligne lue et son \n
 	return true;
+}
+
+size_t Client::getEntryBufferSize() const
+{
+	return entryBuffer_.size();
 }
 
 void Client::enqueue(std::string const& line) 
 {
+	// \r\n est ajoute ici et aucune commande ne peut l'oublier
 	exitBuffer_ += line + "\r\n";
 }
 
@@ -143,32 +129,58 @@ void Client::removeSentBytes(size_t octets)
 
 bool Client::hasDataToSend() const 
 {
-	if(!exitBuffer_.empty())
-		return true;
-	return false;	
+	return !exitBuffer_.empty();
 }
 
-void Client::requestDisconnect(std::string reason) 
+void Client::requestDisconnect(std::string const& reason) 
 {
-	if(toDisconnect_ == true)
+	if(toDisconnect_)
 		return;
 	toDisconnect_ = true;
 	exitMessage_ = reason;
 }
 
-std::string Client::getExitMessage() const 
+bool Client::isToDisconnect() const 
+{
+	return toDisconnect_;
+}
+
+std::string const& Client::getExitMessage() const 
 {
 	return exitMessage_;
 }
 
-bool Client::isToDisconnect() const 
+bool Client::hasLastChance() const
 {
-	if(toDisconnect_ == true)
-		return true;
-	return false;
+	return lastChance_;
 }
 
-std::set<std::string> const& Client::getChannels() const
+void Client::setLastChance(bool lastChance)
+{
+	lastChance_ = lastChance;
+}
+
+time_t Client::getLastActivity() const
+{
+	return lastActivity_;
+}
+
+void Client::setLastActivity(time_t lastActivity)
+{
+	lastActivity_ = lastActivity;
+}
+
+bool Client::isPingPending() const
+{
+	return pingPending_;
+}
+
+void Client::setPingPending(bool pingPending)
+{
+	pingPending_ = pingPending;
+}
+
+std::set<std::string> const& Client::getJoinedChannels() const
 {
 	return channels_;
 }
@@ -182,5 +194,3 @@ void Client::leaveChannel(std::string const& channelName)
 {
 	channels_.erase(channelName);
 }
-
-Client::~Client() {}

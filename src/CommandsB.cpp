@@ -1,4 +1,4 @@
-#include "Command.hpp"
+#include "CommandsB.hpp"
 #include "Client.hpp"
 #include "Replies.hpp"
 #include <map> // création d'un map pour lier le nom de la command exemple "JOIN" à la fonction correspondante par exemple "cmdJoin"
@@ -46,7 +46,7 @@ void cmdJoin(Server &server, Client &client, Message const &msg) {
     }
     if (msg.params[0] == "0") // pour join 0 cad quitter tous les canaux d'un coup
     {
-        std::set<std::string> channels = client.getChannels();
+        std::set<std::string> channels = client.getJoinedChannels();
         for (std::set<std::string>::const_iterator it = channels.begin(); it != channels.end(); it++) {
             Channel *channel = server.getChannel(*it);
             if (channel)
@@ -208,7 +208,7 @@ void cmdNames(Server &server, Client &client, Message const &msg) {
 void cmdList(Server &server, Client &client, Message const &msg) {
     client.enqueue(RPL_LISTSTART(client.getNick()));
     if (msg.params.empty() || msg.params[0].empty()) {   
-       const std::map<std::string, Channel *> &channels = server.getChannels();
+       const std::map<std::string, Channel *> &channels = server.getAllChannels();
        for (std::map<std::string, Channel *>::const_iterator it = channels.begin(); it != channels.end(); it++) {
         client.enqueue(RPL_LIST(client.getNick(), it->second->getName(), toString(it->second->getMemberCount()), it->second->getTopic()));
        }
@@ -327,9 +327,143 @@ void cmdInvite(Server &server, Client &client, Message const &msg) {
     target->enqueue(userMessage(client.getPrefix(), "INVITE", target->getNick() + " " + channel->getName()));
 }
 
+static void addMode(std::string &applied, char &lastSign, char sign, char mode) {
+    if (sign != lastSign) {
+        applied += sign;
+        lastSign = sign;
+    }
+    applied += mode;
+}
+
 void cmdMode(Server &server, Client &client, Message const &msg) {
-    client.enqueue(ERR_UNKNOWNCOMMAND(client.getNick(), msg.command));
-    (void)server;
+    if (msg.params.empty() || msg.params[0].empty()) {   
+        client.enqueue(ERR_NEEDMOREPARAMS(client.getNick(), "MODE"));
+        return ;
+    }
+    if (msg.params[0][0] != '#' && msg.params[0][0] != '&') // ce n'est pas un canal 
+    {
+       if (ircToLower(msg.params[0]) != ircToLower(client.getNick())) {
+            client.enqueue(ERR_USERSDONTMATCH(client.getNick()));
+            return ;
+       }
+       client.enqueue(RPL_UMODEIS(client.getNick(), "+"));
+       return ;
+    }
+    Channel *channel = server.getChannel(msg.params[0]);
+    if (!channel) {
+        client.enqueue(ERR_NOSUCHCHANNEL(client.getNick(), msg.params[0]));
+        return ;
+    }
+    if (msg.params.size() == 1) {
+        std::string params; 
+        if (channel->isMember(&client)) {
+            params = channel->getModeParams();
+        }
+        else if (channel->hasLimit()) {
+            params = toString(channel->getLimit());
+        }
+        client.enqueue(RPL_CHANNELMODEIS(client.getNick(), channel->getName(), channel->getModeString(), params));
+        client.enqueue(RPL_CREATIONTIME(client.getNick(), channel->getName(), toString(channel->getCreationTime())));
+        return ;
+    }
+    // il y'a un paramètre avec MODE
+    if (!channel->isOperator(&client)) {
+        client.enqueue(ERR_CHANOPRIVSNEEDED(client.getNick(), channel->getName()));
+        return ;
+    }
+    const std::string &modes = msg.params[1];
+    char sign = '+';
+    char lastSign = 0;
+    std::string applied;
+    size_t argIndex = 2;
+    std::string appliedParams;
+    for (size_t i = 0; i < modes.size(); i++) {
+        if (modes[i] == '+' || modes[i] == '-')
+            sign = modes[i];
+        else if (modes[i] == 'i') {
+            if (channel->isInviteOnly() == (sign == '+')) // si déjà dans cet été -> ca ne fait rien 
+                continue;
+            channel->setInviteOnly(sign == '+');
+            addMode(applied, lastSign, sign, modes[i]);
+        }
+        else if (modes[i] == 't') {
+            if (channel->isTopicLocked() == (sign == '+')) // si déjà dans cet état -> ca ne fait rien 
+                continue;
+            channel->setTopicLocked(sign == '+');
+            addMode(applied, lastSign, sign, modes[i]);
+        }
+        else if (modes[i] == 'k') {
+            if (sign == '+') {
+                if (argIndex == msg.params.size() || msg.params[argIndex].empty()) {
+                    client.enqueue(ERR_NEEDMOREPARAMS(client.getNick(), "MODE"));
+                    continue;
+                }
+                channel->setKey(msg.params[argIndex]);
+                appliedParams += " " + msg.params[argIndex];
+                argIndex++;
+            }
+            else {
+                if (argIndex != msg.params.size())
+                argIndex++;
+                if(!channel->hasKey()) // si déjà dans cet état -> ça ne fait rien;
+                    continue ;
+                channel->removeKey();
+            }
+            addMode(applied, lastSign, sign, modes[i]);
+        }
+        else if (modes[i] == 'l') {
+            if (sign == '+') {
+                if (argIndex == msg.params.size()) {
+                    client.enqueue(ERR_NEEDMOREPARAMS(client.getNick(), "MODE"));
+                    continue;
+                }
+                std::string arg = msg.params[argIndex];
+                argIndex++;
+                int limit;
+                if (!toInt(arg, limit) || limit <= 0)
+                    continue;
+                if(channel->hasLimit() && (limit == channel->getLimit())) // si déjà dans cet état -> ça ne fait rien;
+                    continue ;
+                channel->setLimit(limit);
+                appliedParams += " " + toString(limit);
+            }
+            else {
+                if (!channel->hasLimit())
+                    continue;
+                channel->removeLimit();
+            }
+            addMode(applied, lastSign, sign, modes[i]);
+        }
+        else if (modes[i] == 'o') {
+            if (argIndex == msg.params.size()) {
+                client.enqueue(ERR_NEEDMOREPARAMS(client.getNick(), "MODE"));
+                continue;
+            }
+            std::string nick = msg.params[argIndex];
+            argIndex++;
+            Client *target = server.getClientByNick(nick);
+            if (!target) {
+                client.enqueue(ERR_NOSUCHNICK(client.getNick(), nick));
+                continue ;
+            }
+            if (!channel->isMember(target)) {
+                client.enqueue(ERR_USERNOTINCHANNEL(client.getNick(), target->getNick(), channel->getName()));
+                continue;
+            }
+            if (channel->isOperator(target) == (sign == '+')) // si déjà dans cet été -> ca ne fait rien 
+                continue;
+            if (sign == '+')
+                channel->addOperator(target);
+            else
+                channel->removeOperator(target);
+            appliedParams += " " + target->getNick();
+            addMode(applied, lastSign, sign, modes[i]);
+        }
+        else 
+            client.enqueue(ERR_UNKNOWNMODE(client.getNick(), modes[i]));
+    }
+    if (!applied.empty())
+        channel->broadcast(userMessage(client.getPrefix(), "MODE", channel->getName() + " " + applied + appliedParams), NULL);
 }
 
 // création de la map
@@ -346,6 +480,13 @@ static std::map<std::string, CommandHandler> buildCommandMap() {
     commands["KICK"] = cmdKick;
     commands["INVITE"] = cmdInvite;
     commands["MODE"] = cmdMode;
+	commands["CAP"] = cmdCap;
+	commands["PASS"] = cmdPass;
+	commands["NICK"] = cmdNick;
+	commands["USER"] = cmdUser;
+	commands["PING"] = cmdPing;
+	commands["PONG"] = cmdPong;
+	commands["QUIT"] = cmdQuit;
 
     return commands;
 }
@@ -374,3 +515,5 @@ void dispatch(Server &server, Client &client, Message const &msg) {
     }      
     it->second(server, client, msg);  
 }
+
+

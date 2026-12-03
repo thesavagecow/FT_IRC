@@ -30,6 +30,8 @@ std::string ERR_PASSWDMISMATCH(const std::string &nick);
 
         // COMMANDES GENERALES
 std::string ERR_UNKNOWNCOMMAND(const std::string &nick, const std::string &cmd);
+std::string RPL_UMODEIS(const std::string &nick, const std::string &modes);
+std::string ERR_USERSDONTMATCH(const std::string &nick);
 
         // CANAUX INFORMATIONS
 std::string RPL_CHANNELMODEIS(const std::string &nick, const std::string &channel, const std::string &modes, const std::string &params);

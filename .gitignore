@@ -1,3 +1,21 @@
+# Compilation
+obj/
 *.o
 *.d
 ircserv
+
+# Plantages / valgrind
+core
+vgcore.*
+
+# Copies depuis Windows
+*:Zone.Identifier
+*Zone.Identifier
+
+# Éditeurs et outils
+.vscode/
+.idea/
+*.swp
+*~
+.DS_Store
+.claude/
